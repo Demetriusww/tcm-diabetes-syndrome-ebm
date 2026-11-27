@@ -36,6 +36,21 @@ def _softmax(logits: np.ndarray) -> np.ndarray:
 
 def _ordered_probabilities(model: Any, X: np.ndarray, class_order: Sequence[str]) -> np.ndarray:
     raw = np.asarray(model.predict_proba(X), dtype=float)
+    # interpret 0.7 wraps probabilities from legacy multiclass EBM artifacts
+    # as (n_samples, n_classes, 2). The decision function preserves the
+    # original multiclass logits, so use those to reconstruct probabilities.
+    if raw.ndim == 3 and hasattr(model, "decision_function"):
+        logits = np.asarray(model.decision_function(X), dtype=float)
+        if logits.shape != (len(X), len(class_order)):
+            raise ValueError(
+                "Unexpected EBM decision_function shape: "
+                f"{logits.shape}, expected {(len(X), len(class_order))}"
+            )
+        logits -= np.max(logits, axis=1, keepdims=True)
+        raw = np.exp(logits)
+        raw /= raw.sum(axis=1, keepdims=True)
+    if raw.ndim != 2:
+        raise ValueError(f"Unexpected EBM predict_proba shape: {raw.shape}")
     ordered = np.zeros((len(X), len(class_order)), dtype=float)
     model_classes = np.asarray(model.classes_, dtype=int)
     for source_idx, class_idx in enumerate(model_classes):

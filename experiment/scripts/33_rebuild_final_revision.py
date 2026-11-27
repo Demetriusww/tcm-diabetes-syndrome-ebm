@@ -63,6 +63,20 @@ def setup_fonts() -> None:
 
 def ordered_probabilities(model: Any, X: np.ndarray) -> np.ndarray:
     raw = np.asarray(model.predict_proba(X), dtype=float)
+    # interpret 0.7 exposes legacy multiclass EBM probabilities with a nested
+    # trailing axis. Recover the original class probabilities from the logits.
+    if raw.ndim == 3 and hasattr(model, "decision_function"):
+        logits = np.asarray(model.decision_function(X), dtype=float)
+        if logits.shape != (len(X), len(CLASS_ORDER)):
+            raise RuntimeError(
+                "Unexpected EBM decision_function shape: "
+                f"{logits.shape}, expected {(len(X), len(CLASS_ORDER))}"
+            )
+        logits -= np.max(logits, axis=1, keepdims=True)
+        raw = np.exp(logits)
+        raw /= raw.sum(axis=1, keepdims=True)
+    if raw.ndim != 2:
+        raise RuntimeError(f"Unexpected EBM predict_proba shape: {raw.shape}")
     ordered = np.zeros((len(X), len(CLASS_ORDER)), dtype=float)
     for source_idx, class_idx in enumerate(np.asarray(model.classes_, dtype=int)):
         ordered[:, int(class_idx)] = raw[:, source_idx]

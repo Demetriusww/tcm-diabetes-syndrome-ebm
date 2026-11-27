@@ -1,0 +1,113 @@
+{
+  "audit_status": "verified_against_source",
+  "source_of_truth": {
+    "training": "experiment/scripts/28_ebm_nested_main.py",
+    "deployment_rebuild": "experiment/scripts/33_rebuild_final_revision.py",
+    "tree_shap_crosscheck": "experiment/scripts/35_treeshap_crosscheck.py",
+    "backend": "experiment/deploy/ebm_backend.py",
+    "configuration": "configs/experiment.json"
+  },
+  "model_roles": {
+    "primary_predictor": "EBM",
+    "native_explanation_model": "EBM",
+    "deployment_backend": "EBM",
+    "numerical_comparator": "XGBoost",
+    "cross_model_explanation_check": "XGBoost TreeSHAP only"
+  },
+  "cross_validation": {
+    "repeats": 5,
+    "outer_folds": 5,
+    "inner_folds": 4,
+    "candidate_feature_counts": [
+      5,
+      8,
+      10,
+      15,
+      20,
+      30,
+      40,
+      50,
+      60,
+      71
+    ],
+    "deployment_feature_count": 60,
+    "selection_scope": "inside the relevant training partition only"
+  },
+  "ebm": {
+    "outer_model": {
+      "outer_bags": 8,
+      "inner_bags": 0,
+      "interactions": 0,
+      "max_rounds": 2000,
+      "early_stopping_rounds": 50,
+      "min_samples_leaf": 5
+    },
+    "inner_k_selection_model": {
+      "outer_bags": 1,
+      "inner_bags": 0,
+      "interactions": 0,
+      "max_rounds": 300,
+      "early_stopping_rounds": 20,
+      "min_samples_leaf": 5
+    },
+    "documented_interpret_0_4_1_defaults": {
+      "learning_rate": 0.01,
+      "max_leaves": 3,
+      "max_bins": 256,
+      "validation_size": 0.15,
+      "n_jobs": -2
+    },
+    "default_parameter_note": "These values are artifact-effective defaults in interpret 0.4.1, not explicit arguments passed by the experiment script."
+  },
+  "xgboost": {
+    "n_estimators": 500,
+    "max_depth": 4,
+    "learning_rate": 0.1,
+    "subsample": 0.8,
+    "colsample_bytree": 0.8,
+    "min_child_weight": 1,
+    "objective": "multi:softprob",
+    "tree_method": "hist",
+    "eval_metric": "mlogloss",
+    "n_jobs": -1,
+    "tree_count_note": "For six-class multi:softprob, 500 boosting rounds fit one tree per class per round, or 3000 trees in total."
+  },
+  "class_weights": {
+    "formula": "w_i = n_samples / (n_classes * count(y_i))",
+    "n_classes": 6,
+    "scope": [
+      "inner EBM candidate-k selection",
+      "outer-fold EBM fitting",
+      "outer-fold XGBoost fitting",
+      "final deployment EBM and validation-only XGBoost fitting"
+    ]
+  },
+  "randomness": {
+    "base_seed": 42,
+    "repeat_indexing": "repeat = 1..5",
+    "fold_indexing": "outer_fold = 1..5; inner_fold = 1..4",
+    "outer_split_seed": "42 + repeat * 101",
+    "inner_split_seed": "outer_split_seed + outer_fold * 17",
+    "inner_model_seed": "inner_split_seed + inner_fold",
+    "outer_model_seed": "outer_split_seed + outer_fold",
+    "deployment_model_seed": 42,
+    "bootstrap_and_permutation_rng": "numpy.random.default_rng(42)",
+    "wording": "Deterministic but stratified: seeds are derived from base seed 42; one fixed seed is not reused throughout."
+  },
+  "reported_explanation_agreement": {
+    "status": "reported_result",
+    "test": "scipy.stats.spearmanr",
+    "alternative": "two-sided",
+    "sample_unit": "ranked features in the fixed final deployment catalog",
+    "n": 60,
+    "df": 58,
+    "rho": 0.8977539087704194,
+    "t_statistic": 15.521296563650798,
+    "p_value": 2.5833450998541894e-22,
+    "ebm_rank_tie_items": 2,
+    "xgb_rank_tie_items": 6,
+    "top5_overlap": 4,
+    "top10_overlap": 6,
+    "interpretation_boundary": "Rank agreement is explanation robustness evidence, not clinical validity or causal evidence."
+  }
+}

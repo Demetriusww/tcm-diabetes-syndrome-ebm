@@ -59,11 +59,30 @@ python experiment/scripts/34_local_case_explanations.py
 python experiment/scripts/35_treeshap_crosscheck.py
 python experiment/scripts/36_build_revision_delivery.py
 python experiment/scripts/37_validate_revision_delivery.py
+python experiment/scripts/39_validate_model_audit.py
 ```
 
 Scripts `28` and `31` are computationally expensive. Use the existing
 checkpoint/resume options for local reruns. A smoke test is available only for
 pipeline debugging and cannot be reported as study performance.
+
+## Parameters, weights, and random seeds
+
+The exact model parameters and class-weight formula are recorded in
+`configs/model_audit.json` and `docs/MODEL_AUDIT.md`. The pipeline is
+deterministic, but the outer split, inner split, inner model, and outer model
+seeds are derived from base seed 42 using repeat and fold identifiers. The
+final deployment model uses seed 42.
+
+Do not report that one fixed global seed was reused throughout. Run
+`python experiment/scripts/39_validate_model_audit.py` to compare the audit
+record with the executable source settings and verify the reported two-sided
+Spearman statistic.
+
+The original revision artifacts were generated under Python 3.9.13 with
+`interpret==0.4.1` and `xgboost==1.7.6`. Those artifact-build pins are kept
+separately in `requirements-artifact-build.txt`; the current pipeline pins in
+`requirements-revision.txt` must not overwrite the artifact provenance.
 
 ## Annotation consistency
 
@@ -122,3 +141,5 @@ Generated files and all clinical inputs are ignored by `.gitignore`.
 - Do not describe agreement with program-generated labels as clinical accuracy.
 - The 60-feature deployment catalog is fixed for the application; per-fold
   nested feature lists remain fold-specific.
+- EBM-versus-TreeSHAP rank agreement is explanation robustness evidence. The
+  Spearman `n` is the number of ranked features, not the number of patients.

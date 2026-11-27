@@ -137,6 +137,9 @@ def main() -> None:
             "k": int(model_card["feature_count"]),
             "n_holdout": int(len(X_holdout)),
             "n_features": int(len(selected_features)),
+            "spearman_sample_unit": (
+                "fixed final deployment feature rankings, not holdout patients"
+            ),
             "ebm_role": "Primary prediction and native explanation model",
             "treeshap_role": "Cross-model robustness check only",
             "scale_boundary": (
@@ -156,8 +159,13 @@ def main() -> None:
             "## 结论",
             "",
             f"- 分析特征数：`k={metadata['k']}`；样本：同源留出分片 {metadata['n_holdout']} 例。",
-            f"- 全特征排序 Spearman 相关系数：`{metadata['spearman_rank_rho']:.4f}`"
-            f"（`p={metadata['spearman_p_value']:.4g}`）。",
+            f"- 固定 {metadata['spearman_n']} 项最终特征的排名 Spearman 相关系数："
+            f"`rho={metadata['spearman_rank_rho']:.4f}`，"
+            f"双侧 `P={metadata['spearman_p_value']:.3e}`，"
+            f"`n={metadata['spearman_n']}`，`df={metadata['spearman_df']}`，"
+            f"`t={metadata['spearman_t_statistic']:.4f}`。",
+            f"- 并列秩情况：EBM 受影响特征 {metadata['ebm_rank_tie_items']} 项；"
+            f"TreeSHAP 受影响特征 {metadata['xgb_rank_tie_items']} 项。",
             f"- Top-5 重合：`{metadata['top5_overlap']}/5`；"
             f"Top-10 重合：`{metadata['top10_overlap']}/10`。",
             "- EBM 原生可加贡献是论文和演示系统的主解释；TreeSHAP 只作为跨模型稳健性互证。",

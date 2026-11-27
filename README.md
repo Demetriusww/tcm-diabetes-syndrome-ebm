@@ -62,6 +62,20 @@ local preparation, follow [docs/REPRODUCIBILITY.md](docs/REPRODUCIBILITY.md).
   multicenter external validation cohort.
 - Program labels are implementation references, not a clinical gold standard.
 
+## Audited parameter and statistical record
+
+The model roles, explicit EBM/XGBoost parameters, inverse-frequency class
+weights, and fold-derived random seeds are recorded in
+[`configs/model_audit.json`](configs/model_audit.json) and explained in
+[`docs/MODEL_AUDIT.md`](docs/MODEL_AUDIT.md). Use base seed `42` with the
+documented repeat/fold derivation; do not describe the pipeline as reusing one
+fixed global seed everywhere.
+
+For the fixed 60-feature deployment catalog, the EBM-versus-TreeSHAP rank
+association is `rho=0.8978`, two-sided `P=2.583e-22`, with `n=60` ranked
+features. This is explanation robustness evidence, not clinical or causal
+validation.
+
 ## Repository layout
 
 ```text

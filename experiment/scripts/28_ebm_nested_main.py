@@ -238,6 +238,24 @@ def xgb_model(seed: int = RANDOM_STATE):
 
 def ordered_proba(model: Any, X: np.ndarray, n_classes: int = 6) -> np.ndarray:
     raw = np.asarray(model.predict_proba(X), dtype=float)
+    # interpret 0.7 wraps the six legacy EBM class probabilities as
+    # (n_samples, n_classes, 2), while decision_function still returns the
+    # original multiclass logits. Recover the probabilities from those logits
+    # instead of interpreting the malformed nested array as class scores.
+    if raw.ndim == 3 and hasattr(model, "decision_function"):
+        logits = np.asarray(model.decision_function(X), dtype=float)
+        if logits.shape != (len(X), n_classes):
+            raise RuntimeError(
+                "EBM predict_proba is nested and decision_function has an "
+                f"unexpected shape: {logits.shape}"
+            )
+        logits -= np.max(logits, axis=1, keepdims=True)
+        raw = np.exp(logits)
+        raw /= raw.sum(axis=1, keepdims=True)
+    if raw.ndim != 2:
+        raise RuntimeError(
+            f"Model predict_proba returned unexpected shape: {raw.shape}"
+        )
     classes = np.asarray(model.classes_, dtype=int)
     ordered = np.zeros((len(X), n_classes), dtype=float)
     for source_col, class_idx in enumerate(classes):
@@ -1096,7 +1114,20 @@ def explainability_comparison(
         method="min",
     )
     merged = merged.sort_values(["ebm_rank", "xgb_rank"]).reset_index(drop=True)
-    rho, p_value = spearmanr(merged["ebm_rank"], merged["xgb_rank"])
+    rho, p_value = spearmanr(
+        merged["ebm_rank"],
+        merged["xgb_rank"],
+        alternative="two-sided",
+    )
+    n_ranked_features = int(len(merged))
+    df_spearman = int(n_ranked_features - 2)
+    t_spearman = float(
+        rho
+        * np.sqrt(
+            df_spearman
+            / max(1.0 - float(rho) ** 2, np.finfo(float).eps)
+        )
+    )
     top5_overlap = len(
         set(merged.nsmallest(5, "ebm_rank")["feature"])
         & set(merged.nsmallest(5, "xgb_rank")["feature"])
@@ -1143,8 +1174,21 @@ def explainability_comparison(
         ascending=[True, False],
     ).reset_index(drop=True)
     metadata = {
+        "spearman_test_method": "scipy.stats.spearmanr",
+        "spearman_alternative": "two-sided",
+        "spearman_n": n_ranked_features,
+        "spearman_df": df_spearman,
+        "spearman_t_statistic": t_spearman,
         "spearman_rank_rho": float(rho),
         "spearman_p_value": float(p_value),
+        "ebm_rank_unique_values": int(merged["ebm_rank"].nunique()),
+        "xgb_rank_unique_values": int(merged["xgb_rank"].nunique()),
+        "ebm_rank_tie_items": int(
+            merged["ebm_rank"].duplicated(keep=False).sum()
+        ),
+        "xgb_rank_tie_items": int(
+            merged["xgb_rank"].duplicated(keep=False).sum()
+        ),
         "top5_overlap": int(top5_overlap),
         "top10_overlap": int(top10_overlap),
         "top10_union_size": 10,
