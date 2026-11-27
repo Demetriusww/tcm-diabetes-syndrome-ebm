@@ -1,0 +1,26 @@
+{
+  "dataset": {
+    "name": "TCM-SD derived development and holdout shards",
+    "n_input_features": 71,
+    "n_development_records": 1886,
+    "n_holdout_records": 214
+  },
+  "evaluation": {
+    "repeats": 5,
+    "outer_folds": 5,
+    "inner_folds": 4,
+    "expected_outer_training_folds": 25,
+    "random_state": 42
+  },
+  "feature_selection": {
+    "method": "chi2 on the training partition only",
+    "candidate_feature_counts": [5, 8, 10, 15, 20, 30, 40, 50, 60, 71],
+    "primary_feature_count": 60,
+    "tie_break": "prefer the smaller feature count"
+  },
+  "model_roles": {
+    "primary_and_explanation": "EBM",
+    "cross_model_check": "XGBoost with TreeSHAP",
+    "deployment_backend": "EBM"
+  }
+}

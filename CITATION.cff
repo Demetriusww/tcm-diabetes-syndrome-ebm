@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the repository and the associated article."
+title: "tcm-diabetes-syndrome-ebm"
+type: software
+authors:
+  - name: "TCM Diabetes Research Group"
+repository-code: "https://github.com/Demetriusww/tcm-diabetes-syndrome-ebm"
+license: MIT
+version: "1.0.0"
+date-released: "2026-11-27"
+abstract: >-
+  Reproducible experiment source for a six-class TCM syndrome prediction study.
+  EBM is the primary and native explanation model; XGBoost with TreeSHAP is
+  retained only as a cross-model comparison.
