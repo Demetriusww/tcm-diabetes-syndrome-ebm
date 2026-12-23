@@ -1,0 +1,132 @@
+{
+  "protocol_version": "model_specific_k_v3_original_env",
+  "role": "Fair eight-model comparison. EBM remains the pre-specified primary predictor, native explainer, and deployment backend; XGBoost TreeSHAP is used only for cross-model explanation checks.",
+  "selection_rule": "Each model independently selects k by mean inner-validation Macro F1 over four inner folds; ties select the smaller k.",
+  "candidate_k": [
+    5,
+    8,
+    10,
+    15,
+    20,
+    30,
+    40,
+    50,
+    60,
+    71
+  ],
+  "repeats": 5,
+  "outer_folds": 5,
+  "inner_folds": 4,
+  "models": [
+    "EBM",
+    "XGBoost",
+    "LR",
+    "SVM-RBF",
+    "RF",
+    "LightGBM",
+    "CatBoost",
+    "MLP"
+  ],
+  "random_state": 42,
+  "seed_derivation": {
+    "outer_split_seed": "42 + repeat * 101",
+    "outer_model_seed": "outer_split_seed + outer_fold",
+    "inner_split_seed": "outer_split_seed + outer_fold * 17",
+    "inner_model_seed": "inner_split_seed + inner_fold"
+  },
+  "class_weighting": "w_i = n_samples / (n_classes * count(y_i)); SVM uses class_weight='balanced'; MLP uses deterministic class-balanced oversampling to equal class totals because the locked scikit-learn 1.0.2 MLPClassifier.fit does not accept sample_weight; the other applicable models use sample_weight.",
+  "holdout_k_rule": "Per model, mode across the 25 outer-fold selections; ties select the smaller k.",
+  "hyperparameters": {
+    "EBM": {
+      "outer": {
+        "outer_bags": 8,
+        "inner_bags": 0,
+        "interactions": 0,
+        "max_rounds": 2000,
+        "early_stopping_rounds": 50,
+        "min_samples_leaf": 5
+      },
+      "inner": {
+        "outer_bags": 1,
+        "inner_bags": 0,
+        "interactions": 0,
+        "max_rounds": 300,
+        "early_stopping_rounds": 20,
+        "min_samples_leaf": 5
+      }
+    },
+    "XGBoost": {
+      "n_estimators": 500,
+      "max_depth": 4,
+      "learning_rate": 0.1,
+      "subsample": 0.8,
+      "colsample_bytree": 0.8,
+      "min_child_weight": 1,
+      "objective": "multi:softprob",
+      "tree_method": "hist",
+      "eval_metric": "mlogloss"
+    },
+    "LR": {
+      "C": 1.0,
+      "solver": "lbfgs",
+      "max_iter": 3000
+    },
+    "SVM-RBF": {
+      "scaler": "StandardScaler",
+      "kernel": "rbf",
+      "C": 1.0,
+      "gamma": "scale",
+      "class_weight": "balanced",
+      "calibration": "sigmoid, cv=3, ensemble=False"
+    },
+    "RF": {
+      "n_estimators": 500,
+      "max_depth": null,
+      "min_samples_leaf": 1
+    },
+    "LightGBM": {
+      "n_estimators": 500,
+      "learning_rate": 0.1,
+      "num_leaves": 31,
+      "max_depth": -1,
+      "subsample": 0.8,
+      "subsample_freq": 1,
+      "colsample_bytree": 0.8,
+      "min_child_samples": 20,
+      "verbosity": -1
+    },
+    "CatBoost": {
+      "iterations": 500,
+      "learning_rate": 0.1,
+      "depth": 6,
+      "l2_leaf_reg": 3.0,
+      "loss_function": "MultiClass",
+      "verbose": 0
+    },
+    "MLP": {
+      "hidden_layer_sizes": [
+        64,
+        32
+      ],
+      "activation": "relu",
+      "alpha": 0.0001,
+      "max_iter": 1000,
+      "early_stopping": true,
+      "n_iter_no_change": 20,
+      "class_balance": "deterministic oversampling to equal class totals"
+    }
+  },
+  "dataset": {
+    "development_n": 1886,
+    "same_source_holdout_n": 214,
+    "candidate_feature_count": 71,
+    "class_order": [
+      "气阴两虚",
+      "痰热互结",
+      "肝肾阴虚",
+      "热盛伤津",
+      "肝胃郁热",
+      "阴阳两虚"
+    ]
+  }
+}

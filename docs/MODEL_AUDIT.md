@@ -9,7 +9,33 @@ were checked against the executable settings in
 - EBM is the primary classifier, native explanation model, and deployment backend.
 - XGBoost is a numerical comparator; its TreeSHAP output is used only as a
   cross-model explanation check.
+- LR, SVM-RBF, RF, LightGBM, CatBoost, and MLP are fair comparison baselines.
 - XGBoost is not part of the serving path.
+
+## Final eight-model protocol
+
+The final comparison is locked by `configs/eight_model_protocol.json`, with
+protocol version `model_specific_k_v3_original_env`, and is executed by
+`experiment/scripts/41_eight_model_nested_model_specific_k.py` followed by
+validation and figure scripts `42–44`.
+
+All eight models (EBM, XGBoost, LR, SVM-RBF, RF, LightGBM, CatBoost, MLP)
+share the same nested outer split indices. Inside each outer training
+partition, every model ranks features by chi-square and independently selects
+`k` from `{5, 8, 10, 15, 20, 30, 40, 50, 60, 71}` using that model's own
+inner 4-fold mean Macro F1, with ties resolved toward the smaller `k`. The
+model then fits on its own selected feature subset. XGBoost does not reuse
+EBM predictions or EBM's selected features.
+
+The EBM protocol itself is unchanged. Before any other model runs, the EBM
+regression gate must pass in the original artifact environment (Python
+3.9.13, `interpret==0.4.1`): `ebm_gate_check.json` must report
+`status="passed"`, `paper_results_usable=true`, `k_assertion.distribution`
+equal to `{"60": 25}`, a passed outer-split patient-ID assertion, and exact
+`atol=0` agreement on `nested_summary`, `holdout_summary`, and
+`outer_fold_selected_features`. The environment source of truth is
+`configs/environment_versions_artifact_build.json`, and the locked package
+list is `requirements-eight-model.txt`.
 
 ## EBM parameters
 
@@ -64,6 +90,11 @@ bootstrap_and_permutation_rng = numpy.random.default_rng(42)
 
 Use this derivation when describing randomness. Do not write that one fixed
 global random seed was used throughout.
+
+The eight-model comparison reuses the same derivation for every model. The
+outer split seed depends only on the repeat (`42 + repeat * 101`), so all eight
+models see identical outer partitions; only the model and inner-fold seeds
+vary as specified above.
 
 ## Explanation robustness result
 

@@ -11,7 +11,7 @@ from __future__ import annotations
 import importlib.util
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Sequence, Tuple
 
 import joblib
 import matplotlib
@@ -59,6 +59,18 @@ def setup_fonts() -> None:
             plt.rcParams["font.sans-serif"] = [name]
             break
     plt.rcParams["axes.unicode_minus"] = False
+
+
+def holm_adjust(p_values: Sequence[float]) -> np.ndarray:
+    values = np.asarray(p_values, dtype=float)
+    adjusted = np.empty_like(values)
+    order = np.argsort(values)
+    running = 0.0
+    for rank, index in enumerate(order, start=1):
+        candidate = (len(values) - rank + 1) * values[index]
+        running = max(running, candidate)
+        adjusted[index] = min(running, 1.0)
+    return adjusted
 
 
 def ordered_probabilities(model: Any, X: np.ndarray) -> np.ndarray:
@@ -555,8 +567,12 @@ def build_report(
     hold = holdout_summary.set_index("model")
     m = stats_mcnemar.iloc[0]
     d = stats_delta.iloc[0]
+    if "p_holm" in stats_delong.columns:
+        delong_holm = stats_delong["p_holm"].to_numpy(dtype=float)
+    else:
+        delong_holm = holm_adjust(stats_delong["p_value"])
     significant = stats_delong[
-        (stats_delong["p_bonferroni"] < 0.05)
+        (delong_holm < 0.05)
         & (stats_delong["delta_auc_ebm_minus_xgb"] > 0)
     ]
     xgb_f1_higher = (
@@ -644,8 +660,9 @@ def build_report(
             f"- OOF Macro F1 差（EBM-XGBoost）：`{d['delta_macro_f1']:+.4f}`，"
             f"95% CI `[{d['bootstrap_ci_low']:+.4f}, {d['bootstrap_ci_high']:+.4f}]`，"
             f"配对置换 `p={d['p_paired_permutation']:.4f}`。",
-            f"- 逐证型 AUC 经 Bonferroni 校正后，EBM 显著更高的类别数为 "
-            f"{len(significant)}/6。",
+            f"- EBM 相对 XGBoost 的逐证型 AUC 在 Holm 校正后，"
+            f"EBM 显著更高的类别数为 {len(significant)}/6；"
+            "八模型相对 EBM 的完整 DeLong 结果见 `09_八模型对比`。",
             "",
             "## 解释与验证边界",
             "",

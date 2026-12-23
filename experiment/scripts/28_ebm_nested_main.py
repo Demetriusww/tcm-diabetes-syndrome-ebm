@@ -645,7 +645,8 @@ def delong_pair(
     a2: np.ndarray,
     b2: np.ndarray,
     auc2: float,
-) -> Tuple[float, float]:
+    return_boundary_note: bool = False,
+) -> Tuple[float, float] | Tuple[float, float, str]:
     var1 = (
         float(np.sum((a1 - auc1) ** 2) / (n_pos - 1)) / n_pos
         + float(np.sum((b1 - auc1) ** 2) / (n_neg - 1)) / n_neg
@@ -660,9 +661,17 @@ def delong_pair(
     )
     variance_diff = var1 + var2 - 2 * covariance
     if variance_diff <= 0:
+        if np.isclose(auc1, auc2, rtol=0.0, atol=1e-12):
+            if return_boundary_note:
+                return 0.0, 1.0, "zero_variance_equal_auc_p1"
+            return 0.0, 1.0
+        if return_boundary_note:
+            return float("nan"), float("nan"), "zero_variance_unequal_auc"
         return float("nan"), float("nan")
     z_value = (auc1 - auc2) / np.sqrt(variance_diff)
     p_value = 2 * (1 - norm.cdf(abs(z_value)))
+    if return_boundary_note:
+        return float(z_value), float(p_value), ""
     return float(z_value), float(p_value)
 
 
@@ -1316,7 +1325,8 @@ def build_run_report(
         "- EBM 事先固定为主预测模型、原生可解释模型和演示系统后端模型。",
         "- XGBoost 使用完全相同的嵌套特征筛选与外层划分，只承担跨模型对照和 TreeSHAP 解释互证。",
         "- 外层分层 5 折，外层测试折不参与卡方排序、k 选择或拟合；内层每一折单独排序和选 k。",
-        "- 候选 k 为 5、8、10、15、20、30，以内层验证 Macro F1 的均值选 k。",
+        f"- 候选 k 为 {', '.join(str(k) for k in CANDIDATE_K)}，"
+        "以内层验证 Macro F1 的均值选 k；平局时优先选择较小的 k。",
         "- 特征候选池为 71 个二值四诊特征，不使用旧的固定 15 项特征。",
         f"- 本次完成 {args.repeats} 次完整嵌套外层 CV；置信区间采用重复外层 CV 分布和患者级 Bootstrap {args.bootstrap} 次。",
         "",
@@ -1402,8 +1412,13 @@ def build_run_report(
             "",
             "## 6. 可解释性互证",
             "",
-            f"- EBM 与 XGBoost TreeSHAP 的全特征排名 Spearman 相关系数为 "
-            f"{interpretation_meta['spearman_rank_rho']:.4f}（p={interpretation_meta['spearman_p_value']:.4g}）。",
+            f"- 固定 {interpretation_meta['spearman_n']} 项最终特征的 EBM 与 XGBoost "
+            f"TreeSHAP 排名 Spearman 相关系数为 "
+            f"ρ={interpretation_meta['spearman_rank_rho']:.4f}，双侧 "
+            f"P={interpretation_meta['spearman_p_value']:.3e}，"
+            f"n={interpretation_meta['spearman_n']}，"
+            f"df={interpretation_meta['spearman_df']}，"
+            f"t={interpretation_meta['spearman_t_statistic']:.4f}。",
             f"- Top-5 特征重合 {interpretation_meta['top5_overlap']}/5，"
             f"Top-10 特征重合 {interpretation_meta['top10_overlap']}/10。",
             "- EBM 的全局 term importance 与单病例可加贡献是论文主解释；"
@@ -1427,12 +1442,9 @@ def build_run_report(
             "",
             "- 214 条留出数据与训练数据来自同一 TCM-SD 数据体系，应称为留出分片，"
             "不能表述为真实多中心外部验证。",
-            "- 特征数只在预先登记的候选集合 "
-            + "、".join(str(value) for value in CANDIDATE_K)
-            + " 内选择；"
-            f"最终修订部署配置使用众数 k={PRIMARY_FEATURE_COUNT}。"
-            "论文性能仍取自各外层训练折独立选择的嵌套流程，"
-            "不能把部署重训模型在训练集上的拟合表现当作验证性能。",
+            f"- 本次完整候选上界为 k={CANDIDATE_K[-1]}；最终部署 "
+            f"k={PRIMARY_FEATURE_COUNT} 是嵌套外层训练折内选择结果的众数，"
+            "不能表述为无约束条件下的全局最优特征数。",
             "- 本次重跑解决了旧流程的全局特征筛选泄漏，并把主模型固定为 EBM；"
             "但 EBM 的入选理由应表述为预测效能、原生可解释性和实时推理的综合权衡，"
             "不能继续写成“因为 Macro F1 第一”。",

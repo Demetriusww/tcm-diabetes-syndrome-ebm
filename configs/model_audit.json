@@ -4,6 +4,7 @@
     "training": "experiment/scripts/28_ebm_nested_main.py",
     "deployment_rebuild": "experiment/scripts/33_rebuild_final_revision.py",
     "tree_shap_crosscheck": "experiment/scripts/35_treeshap_crosscheck.py",
+    "final_eight_model_protocol": "experiment/scripts/41_eight_model_nested_model_specific_k.py",
     "backend": "experiment/deploy/ebm_backend.py",
     "configuration": "configs/experiment.json"
   },
@@ -109,5 +110,60 @@
     "top5_overlap": 4,
     "top10_overlap": 6,
     "interpretation_boundary": "Rank agreement is explanation robustness evidence, not clinical validity or causal evidence."
+  },
+  "final_eight_model_comparison": {
+    "protocol_version": "model_specific_k_v3_original_env",
+    "protocol_file": "configs/eight_model_protocol.json",
+    "requirements_file": "requirements-eight-model.txt",
+    "environment_source": "configs/environment_versions_artifact_build.json",
+    "source_scripts": [
+      "experiment/scripts/41_eight_model_nested_model_specific_k.py",
+      "experiment/scripts/42_validate_eight_model_delivery.py",
+      "experiment/scripts/43_ebm_native_waterfall_figures.py",
+      "experiment/scripts/44_ebm_global_shap_style_figures.py"
+    ],
+    "models": {
+      "EBM": "primary predictor, native explanation model, deployment backend; original protocol retained as the regression-gate reference",
+      "XGBoost": "numerical comparator and TreeSHAP cross-model explanation check; independently selects k",
+      "LR": "linear baseline; independently selects k",
+      "SVM-RBF": "kernel baseline; independently selects k",
+      "RF": "random-forest baseline; independently selects k",
+      "LightGBM": "gradient-boosting baseline; independently selects k",
+      "CatBoost": "gradient-boosting baseline; independently selects k",
+      "MLP": "neural-network baseline; independently selects k"
+    },
+    "shared_outer_splits": true,
+    "model_specific_k_selection": true,
+    "selection_rule": "Each model selects k by mean inner-validation Macro F1 over four inner folds; ties select the smaller k.",
+    "candidate_feature_counts": [
+      5,
+      8,
+      10,
+      15,
+      20,
+      30,
+      40,
+      50,
+      60,
+      71
+    ],
+    "holdout_k_rule": "Per model, mode across the 25 outer-fold selections; ties select the smaller k.",
+    "ebm_regression_gate": {
+      "artifact": "09_八模型对比/ebm_gate_check.json",
+      "required_status": "passed",
+      "required_paper_results_usable": true,
+      "required_k_distribution": {
+        "60": 25
+      },
+      "required_outer_split_assertion": true,
+      "required_core_files_exact": true,
+      "core_comparison_atol": 0.0,
+      "core_comparison_datasets": [
+        "nested_summary",
+        "holdout_summary",
+        "outer_fold_selected_features"
+      ],
+      "ordering_rule": "XGBoost and the six baselines may run only after the EBM gate passes."
+    }
   }
 }

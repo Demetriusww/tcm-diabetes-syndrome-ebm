@@ -9,11 +9,21 @@ contain controlled clinical data or patient-level outputs.
 The final comparison has the following roles:
 
 - **EBM**: primary classifier, native explanation model, and deployment backend.
-- **XGBoost + TreeSHAP**: cross-model discrimination and explanation check only.
+- **XGBoost + TreeSHAP**: numerical comparator and cross-model explanation check only.
+- **LR, SVM-RBF, RF, LightGBM, CatBoost, MLP**: fair comparison baselines that
+  independently select their own feature count `k`.
 - **TF-IDF + linear SVM/LR**: aligned text-input baseline.
 
 The 214-record holdout is a held-out shard derived from the same TCM-SD data
 ecosystem. It is not an independent multicenter external validation set.
+
+The final eight-model protocol is `model_specific_k_v3_original_env`, recorded
+in `configs/eight_model_protocol.json`. Every model runs the full nested 5x5
+protocol: feature ranking by chi-square, inner 4-fold selection of `k` over
+`{5, 8, 10, 15, 20, 30, 40, 50, 60, 71}` using that model's own inner
+Macro F1, ties resolved toward the smaller `k`, and outer fitting on the
+model-specific selected subset. All eight models share the same outer split
+indices.
 
 ## Fixed analysis settings
 
@@ -43,9 +53,13 @@ label_mapping_guideline.csv
 These tables can be rebuilt from the licensed source data by running the
 numbered preprocessing scripts in order, subject to the source-data license.
 
-## Main revision sequence
+## Historical main-model revision sequence
 
-Run from the repository root in a Python 3.10+ environment:
+Scripts `28–39` are the historical EBM main-model build, explanation, and
+delivery chain. They are retained for provenance and for regenerating the
+locked EBM artifacts. They are not the final eight-model comparison pipeline.
+Run them from the repository root in the Python 3.10+ environment described by
+`requirements-revision.txt`:
 
 ```powershell
 python -m pip install -r requirements-revision.txt
@@ -66,6 +80,41 @@ Scripts `28` and `31` are computationally expensive. Use the existing
 checkpoint/resume options for local reruns. A smoke test is available only for
 pipeline debugging and cannot be reported as study performance.
 
+## Final eight-model comparison (benchmark protocol)
+
+The final paper benchmark must run on the original artifact environment:
+Python 3.9.13 with `numpy==1.26.4`, `pandas==1.4.4`,
+`scikit-learn==1.0.2`, `scipy==1.9.1`, `xgboost==1.7.6`,
+`interpret==0.4.1`, `matplotlib==3.5.2`, `joblib==1.1.0`,
+`lightgbm==4.6.0`, and `catboost==1.2.10`. Install the locked package set with
+`requirements-eight-model.txt`; the machine-readable version record is
+`configs/environment_versions_artifact_build.json`.
+
+The final pipeline is `41–44`. Run from the repository root:
+
+```powershell
+python -m pip install -r requirements-eight-model.txt
+python experiment/scripts/41_eight_model_nested_model_specific_k.py --stage environment
+python experiment/scripts/41_eight_model_nested_model_specific_k.py --stage ebm-gate
+python experiment/scripts/41_eight_model_nested_model_specific_k.py --stage fit --threads 1
+python experiment/scripts/41_eight_model_nested_model_specific_k.py --stage holdout --threads 1
+python experiment/scripts/41_eight_model_nested_model_specific_k.py --stage analyze --threads 1
+python experiment/scripts/42_validate_eight_model_delivery.py
+python experiment/scripts/43_ebm_native_waterfall_figures.py
+python experiment/scripts/44_ebm_global_shap_style_figures.py
+```
+
+The `ebm-gate` stage is a hard gate. The EBM results must reproduce the locked
+`nested_summary`, `holdout_summary`, and `outer_fold_selected_features` at
+`atol=0`, and the `k` assertion must be `{"60": 25}`. Only when
+`ebm_gate_check.json` reports `status="passed"` and
+`paper_results_usable=true` may XGBoost and the six baselines be fitted. The
+gate also asserts that all 25 outer splits use the same patient IDs as the
+reference protocol. Script `42` validates checkpoints, `k` selection records,
+OOF/holdout metrics, confidence intervals, and McNemar / paired permutation /
+DeLong tests with Holm correction. Scripts `43` and `44` regenerate the EBM
+native waterfall and global SHAP-style figures.
+
 ## Parameters, weights, and random seeds
 
 The exact model parameters and class-weight formula are recorded in
@@ -73,6 +122,13 @@ The exact model parameters and class-weight formula are recorded in
 deterministic, but the outer split, inner split, inner model, and outer model
 seeds are derived from base seed 42 using repeat and fold identifiers. The
 final deployment model uses seed 42.
+
+For the eight-model comparison, every model uses the same seed derivation:
+`outer_split_seed = 42 + repeat * 101`,
+`inner_split_seed = outer_split_seed + outer_fold * 17`, and
+`inner_model_seed = inner_split_seed + inner_fold`. Because the outer split
+seed depends only on the repeat, all eight models share identical outer
+train/test partitions.
 
 Do not report that one fixed global seed was reused throughout. Run
 `python experiment/scripts/39_validate_model_audit.py` to compare the audit
